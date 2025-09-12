@@ -1,5 +1,6 @@
 import streamlit as st
 import asyncio
+from datetime import datetime, timezone
 from datetime import datetime
 from typing import Dict, List, Any, Optional
 from concurrent.futures import ThreadPoolExecutor
@@ -297,9 +298,9 @@ class DataExtractionEngine:
             }
 
             if status == "processing":
-                update_values["processing_started_at"] = datetime.utcnow()
+                update_values["processing_started_at"] = datetime.now(timezone.utc).isoformat()
             elif status in ["processed", "failed"]:
-                update_values["processing_completed_at"] = datetime.utcnow()
+                update_values["processing_completed_at"] = datetime.now(timezone.utc).isoformat()
 
             result = session.execute(
                 update(Report)

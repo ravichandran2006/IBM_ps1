@@ -1,5 +1,5 @@
 import streamlit as st
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Any, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import desc, and_, update, text  # FIXED: Added missing imports
@@ -126,11 +126,14 @@ class DataStorageManager:
 
     def get_health_timeline(self, user_id: str, test_name: Optional[str] = None, days: int = 365) -> List[Dict]:
         """Get health timeline data for trending"""
+        from datetime import timezone
+        import pandas as pd
+
         session = next(self.db.get_db())
         try:
             query = session.query(HealthTimeline).filter(
                 HealthTimeline.user_id == user_id,
-                HealthTimeline.test_date >= datetime.utcnow() - timedelta(days=days)
+                HealthTimeline.test_date >= datetime.now(timezone.utc) - timedelta(days=days)
             )
 
             if test_name:
@@ -138,9 +141,10 @@ class DataStorageManager:
 
             timeline_data = query.order_by(HealthTimeline.test_date).all()
 
-            result = []
+            # Convert result to list of dicts
+            records = []
             for entry in timeline_data:
-                result.append({
+                records.append({
                     'test_name': entry.test_name,
                     'value': entry.value,
                     'numeric_value': entry.numeric_value,
@@ -150,9 +154,26 @@ class DataStorageManager:
                     'trend': entry.trend
                 })
 
-            return result
+            # Remove or aggregate duplicates here
+            df = pd.DataFrame(records)
+            if not df.empty:
+                # Group by 'test_name' and 'test_date', aggregate numeric_value by mean (or other logic)
+                df_agg = df.groupby(['test_name', 'test_date'], as_index=False).agg({
+                    'value': 'last',          # or 'first'
+                    'numeric_value': 'mean',  # average numeric value
+                    'unit': 'last',
+                    'status': 'last',
+                    'trend': 'last'
+                })
+
+                # Return as list of dicts
+                return df_agg.to_dict(orient='records')
+            else:
+                return []
+
         finally:
             session.close()
+
 
     def calculate_health_trends(self, user_id: str) -> Dict[str, Any]:
         """Calculate health trends and patterns"""
