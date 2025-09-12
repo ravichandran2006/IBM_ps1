@@ -1,0 +1,48 @@
+from sqlalchemy import create_engine, MetaData
+from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import sessionmaker
+from config.settings import settings
+import sqlite3
+from pathlib import Path
+
+# Create database engine
+engine = create_engine(
+    settings.DATABASE_URL,
+    connect_args={"check_same_thread": False} if "sqlite" in settings.DATABASE_URL else {}
+)
+
+# Create session factory
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+# Create declarative base
+Base = declarative_base()
+
+class DatabaseManager:
+    def __init__(self):
+        self.engine = engine
+        self.SessionLocal = SessionLocal
+    
+    def get_db(self):
+        """Get database session"""
+        db = self.SessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+    
+    def create_tables(self):
+        """Create all database tables"""
+        from database.models import User, UserProfile, Report, ExtractedData, HealthTimeline, Recommendation
+        Base.metadata.create_all(bind=self.engine)
+        print("✅ Database tables created successfully")
+    
+    def get_connection(self):
+        """Get raw database connection for simple operations"""
+        if "sqlite" in settings.DATABASE_URL:
+            db_path = settings.DATABASE_URL.replace("sqlite:///", "")
+            return sqlite3.connect(db_path)
+        else:
+            return self.engine.connect()
+
+# Global database manager instance
+db_manager = DatabaseManager()
