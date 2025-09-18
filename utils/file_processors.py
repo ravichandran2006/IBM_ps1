@@ -16,8 +16,25 @@ from config.settings import settings
 class FileProcessor:
     def __init__(self):
         # Set Tesseract path if specified
-        if hasattr(settings, 'TESSERACT_CMD') and settings.TESSERACT_CMD != "tesseract":
+        if hasattr(settings, 'TESSERACT_CMD') and settings.TESSERACT_CMD and settings.TESSERACT_CMD != "tesseract":
             pytesseract.pytesseract.tesseract_cmd = settings.TESSERACT_CMD
+        else:
+            # Best-effort auto-discovery on Windows
+            try:
+                import platform
+                if platform.system().lower() == 'windows':
+                    from pathlib import Path
+                    possible_paths = [
+                        Path(r"C:\\Program Files\\Tesseract-OCR\\tesseract.exe"),
+                        Path(r"C:\\Program Files (x86)\\Tesseract-OCR\\tesseract.exe"),
+                        Path.home() / r"AppData\\Local\\Programs\\Tesseract-OCR\\tesseract.exe",
+                    ]
+                    for p in possible_paths:
+                        if p.exists():
+                            pytesseract.pytesseract.tesseract_cmd = str(p)
+                            break
+            except Exception:
+                pass
 
     def process_file(self, file_path: Union[str, Path]) -> Dict[str, Any]:
         """Process file based on its type and extract content"""
@@ -116,7 +133,16 @@ class FileProcessor:
 
             # Perform OCR - FIXED: Escape special characters properly
             custom_config = r'--oem 3 --psm 6 -c tessedit_char_whitelist=0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.,()[]/:-%<>='
-            extracted_text = pytesseract.image_to_string(processed_img, config=custom_config)
+            try:
+                extracted_text = pytesseract.image_to_string(processed_img, config=custom_config)
+            except OSError as e:
+                # Handle Windows elevation requirement issues explicitly
+                if hasattr(e, 'winerror') and getattr(e, 'winerror') == 740:  # type: ignore[attr-defined]
+                    return {
+                        "success": False,
+                        "error": "Tesseract requires elevation (WinError 740). Set settings.TESSERACT_CMD to a valid tesseract.exe path or run Streamlit with sufficient permissions."
+                    }
+                raise
 
             # Clean up extracted text
             cleaned_text = self.clean_ocr_text(extracted_text)

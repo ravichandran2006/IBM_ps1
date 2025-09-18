@@ -298,9 +298,9 @@ class DataExtractionEngine:
             }
 
             if status == "processing":
-                update_values["processing_started_at"] = datetime.now(timezone.utc).isoformat()
+                update_values["processing_started_at"] = datetime.utcnow()
             elif status in ["processed", "failed"]:
-                update_values["processing_completed_at"] = datetime.now(timezone.utc).isoformat()
+                update_values["processing_completed_at"] = datetime.utcnow()
 
             result = session.execute(
                 update(Report)

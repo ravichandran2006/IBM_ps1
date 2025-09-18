@@ -1,4 +1,13 @@
 import streamlit as st
+
+# Page configuration must be the first Streamlit command
+st.set_page_config(
+    page_title="🏥 Healthcare AI System",
+    page_icon="🏥",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
 import pandas as pd
 from datetime import datetime
 import os
@@ -13,15 +22,8 @@ from components.user_profile import show_profile_interface
 from components.file_upload import show_upload_interface
 from components.data_extraction import extraction_engine
 from components.recommendations import recommendation_manager
+from components.prescription_upload import show_prescription_upload_interface
 from utils.helpers import format_file_size, get_app_version
-
-# Page configuration
-st.set_page_config(
-    page_title="🏥 Healthcare AI System",
-    page_icon="🏥",
-    layout="wide",
-    initial_sidebar_state="expanded"
-)
 
 # Custom CSS
 st.markdown("""
@@ -93,7 +95,8 @@ def show_sidebar_navigation():
             "🧠 AI Analysis": "analysis", 
             "💡 Recommendations": "recommendations",
             "👤 Profile": "profile",
-            "📊 Health Timeline": "timeline"
+            "📊 Health Timeline": "timeline",
+            "💊 Upload Prescription": "prescription"
         }
         
         selected_page = st.sidebar.radio("Navigation", list(pages.keys()))
@@ -401,6 +404,7 @@ def main():
         
         # Show selected page
         current_page = st.session_state.get('current_page', 'dashboard')
+        user_id = st.session_state.get('user_id')
         
         if current_page == "dashboard":
             show_dashboard()
@@ -409,7 +413,6 @@ def main():
         elif current_page == "analysis":
             show_analysis_page()
         elif current_page == "recommendations":
-            user_id = st.session_state.get('user_id')
             if user_id:
                 recommendation_manager.show_recommendations_interface(user_id)
                 st.divider()
@@ -418,6 +421,11 @@ def main():
             show_profile_interface()
         elif current_page == "timeline":
             show_timeline_page()
+        elif current_page == "prescription":
+            if user_id:
+                show_prescription_upload_interface(user_id)
+            else:
+                st.error("User ID not found in session")
         else:
             st.error(f"Unknown page: {current_page}")
 
